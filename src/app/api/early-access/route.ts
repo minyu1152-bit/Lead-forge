@@ -1,6 +1,7 @@
 import { appendFile, mkdir } from "fs/promises";
 import path from "path";
 import { NextResponse } from "next/server";
+import { FORM_ERROR_CODES, formMessages } from "@/lib/form-messages";
 
 type EarlyAccessPayload = {
   name: string;
@@ -104,7 +105,11 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error("[early-access] webhook failed", err);
     return NextResponse.json(
-      { ok: false, error: "We could not save your request. Please email us directly." },
+      {
+        ok: false,
+        code: FORM_ERROR_CODES.WEBHOOK_FAILED,
+        error: formMessages.webhookFailed,
+      },
       { status: 502 },
     );
   }
@@ -125,8 +130,8 @@ export async function POST(request: Request) {
         return NextResponse.json(
           {
             ok: false,
-            error:
-              "Submissions are not configured for this environment. Set LEAD_FORGE_WEBHOOK_URL or run locally.",
+            code: FORM_ERROR_CODES.STORAGE_UNAVAILABLE,
+            error: formMessages.storageUnavailable,
           },
           { status: 503 },
         );
@@ -143,8 +148,8 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         ok: false,
-        error:
-          "Form storage is not configured. Set LEAD_FORGE_WEBHOOK_URL in production or LEAD_FORGE_SAVE_TO_FILE=true.",
+        code: FORM_ERROR_CODES.STORAGE_UNAVAILABLE,
+        error: formMessages.storageUnavailable,
       },
       { status: 503 },
     );
