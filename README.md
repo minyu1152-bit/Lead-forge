@@ -33,7 +33,7 @@ npm start
 | Environment | Behavior |
 |-------------|----------|
 | **Local dev** | Appends each submission to `data/submissions.jsonl` (gitignored). |
-| **Production (Vercel, etc.)** | Set `LEAD_FORGE_WEBHOOK_URL` to POST JSON to your endpoint (Zapier, Make, CRM, etc.). Optional `LEAD_FORGE_WEBHOOK_SECRET` sends `Authorization: Bearer …`. |
+| **Production (Vercel, etc.)** | Set `LEAD_FORGE_WEBHOOK_URL` to POST JSON to your endpoint (Zapier, Make, CRM, etc.). Until this is set, the form shows an error with a **mailto** fallback—submissions are **not** stored. Optional `LEAD_FORGE_WEBHOOK_SECRET` sends `Authorization: Bearer …`. |
 | **Self-hosted / local `npm start`** | Writes to `data/submissions.jsonl` when not on Vercel (`VERCEL !== "1"`). |
 | **Optional** | `LEAD_FORGE_SAVE_TO_FILE=true` forces file logging (not recommended on Vercel). |
 

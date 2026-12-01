@@ -2,6 +2,12 @@
 
 import { type FormEvent, type ReactNode, useState } from "react";
 import { siteConfig } from "@/config/site";
+import {
+  demoRequestMailtoHref,
+  FORM_ERROR_CODES,
+  type FormErrorCode,
+  formMessages,
+} from "@/lib/form-messages";
 
 type FormStatus = "idle" | "submitting" | "success" | "error";
 
@@ -13,11 +19,18 @@ const tradeOptions = [
 export function EarlyAccessForm() {
   const [status, setStatus] = useState<FormStatus>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorCode, setErrorCode] = useState<FormErrorCode | null>(null);
+  const [lastPayload, setLastPayload] = useState<{
+    name: string;
+    company: string;
+    message: string;
+  } | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setStatus("submitting");
     setErrorMessage(null);
+    setErrorCode(null);
 
     const form = event.currentTarget;
     const data = new FormData(form);
@@ -37,10 +50,30 @@ export function EarlyAccessForm() {
         body: JSON.stringify(payload),
       });
 
-      const result = (await response.json()) as { ok?: boolean; error?: string };
+      const result = (await response.json()) as {
+        ok?: boolean;
+        error?: string;
+        code?: FormErrorCode;
+      };
 
       if (!response.ok || !result.ok) {
-        throw new Error(result.error ?? "Something went wrong. Please try again.");
+        setLastPayload({
+          name: payload.name,
+          company: payload.company,
+          message: payload.message,
+        });
+        const code =
+          result.code ??
+          (result.error?.includes("LEAD_FORGE_WEBHOOK")
+            ? FORM_ERROR_CODES.STORAGE_UNAVAILABLE
+            : undefined);
+        setErrorCode(code ?? null);
+        const message =
+          result.error ??
+          (code === FORM_ERROR_CODES.STORAGE_UNAVAILABLE
+            ? formMessages.storageUnavailable
+            : "Something went wrong. Please try again.");
+        throw new Error(message);
       }
 
       setStatus("success");
@@ -72,7 +105,22 @@ export function EarlyAccessForm() {
             </p>
           </div>
 
-          <FormPanel status={status} errorMessage={errorMessage} onSubmit={handleSubmit} />
+          <FormPanel
+            status={status}
+            errorMessage={errorMessage}
+            errorCode={errorCode}
+            mailtoHref={
+              lastPayload
+                ? demoRequestMailtoHref(lastPayload)
+                : demoRequestMailtoHref()
+            }
+            onSubmit={handleSubmit}
+            onResetSuccess={() => {
+              setStatus("idle");
+              setErrorMessage(null);
+              setErrorCode(null);
+            }}
+          />
         </div>
       </div>
     </section>
@@ -82,11 +130,17 @@ export function EarlyAccessForm() {
 function FormPanel({
   status,
   errorMessage,
+  errorCode,
+  mailtoHref,
   onSubmit,
+  onResetSuccess,
 }: {
   status: FormStatus;
   errorMessage: string | null;
+  errorCode: FormErrorCode | null;
+  mailtoHref: string;
   onSubmit: (e: FormEvent<HTMLFormElement>) => void;
+  onResetSuccess: () => void;
 }) {
   if (status === "success") {
     return (
@@ -103,7 +157,7 @@ function FormPanel({
         <button
           type="button"
           className="mt-6 text-sm font-medium text-[var(--color-primary)] underline-offset-4 hover:underline"
-          onClick={() => window.location.reload()}
+          onClick={onResetSuccess}
         >
           Submit another request
         </button>
@@ -116,7 +170,6 @@ function FormPanel({
       onSubmit={onSubmit}
       className="rounded-2xl bg-white p-6 shadow-xl sm:p-8"
       aria-busy={status === "submitting"}
-      noValidate
     >
       <div className="grid gap-5 sm:grid-cols-2">
         <FormField label="Name" htmlFor="name" required className="sm:col-span-1">
@@ -188,9 +241,21 @@ function FormPanel({
       </div>
 
       {errorMessage ? (
-        <p className="mt-4 text-sm text-red-600" role="alert">
-          {errorMessage}
-        </p>
+        <div
+          className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900"
+          role="alert"
+        >
+          <p>{errorMessage}</p>
+          {errorCode === FORM_ERROR_CODES.STORAGE_UNAVAILABLE ||
+          errorCode === FORM_ERROR_CODES.WEBHOOK_FAILED ? (
+            <a
+              href={mailtoHref}
+              className="mt-3 inline-flex font-semibold text-[var(--color-primary)] underline-offset-4 hover:underline"
+            >
+              Email {siteConfig.brand.contactEmail} instead
+            </a>
+          ) : null}
+        </div>
       ) : null}
 
       <button
